@@ -19,6 +19,7 @@ import os
 import platform as host_platform
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
@@ -121,13 +122,7 @@ def validate_package_definition(package_source: bytes, *, filename: str = "packa
 def _write_system_packages(repository: Path, target: dict) -> Path:
     """Materialise the sibling system packages rez needs to resolve the variant."""
     for family in ("platform", "arch"):
-        root = repository / family / target[family]
-        root.mkdir(parents=True, exist_ok=True)
-        root.joinpath("package.py").write_text(
-            f"name = {family!r}\nversion = {target[family]!r}\n",
-            encoding="utf-8",
-            newline="\n",
-        )
+        build_bundle._write_system_package(repository, family, target[family])
     return repository
 
 
@@ -246,10 +241,6 @@ def build_variant(
 
         package_root = build_bundle._planned_directory(repository, plan["package_relative_path"])
         package_root.mkdir(parents=True)
-        # The plain rez-next build path does not copy package.py; only its
-        # release path does, so the wrapper does it here.
-        package_root.joinpath("package.py").write_bytes(package_source)
-
         variant_root = build_bundle._planned_directory(repository, plan["variant_relative_path"])
         variant_root.mkdir(parents=True)
 
@@ -261,11 +252,17 @@ def build_variant(
             package_source=pinned,
             target=target,
             triple=triple,
+            variant_index=plan["variant_index"],
             recipe_path=recipe_path or recipe_directory / "recipe.json",
             repositories=dependency_paths,
             rez_executable=rez_executable,
         )
         _assert_payload(variant_root)
+        # Some CLI versions install a generated definition alongside the variant.
+        # The bundle carries one byte-for-byte pinned definition at the family/version root.
+        if variant_root != package_root:
+            variant_root.joinpath("package.py").unlink(missing_ok=True)
+        package_root.joinpath("package.py").write_bytes(package_source)
         _write_system_packages(repository, target)
 
         output_directory = Path(output_directory)
@@ -287,6 +284,7 @@ def _run_rez_build(
     triple: str,
     recipe_path: Path,
     rez_executable: Path | None,
+    variant_index: int | None = None,
     repositories: Iterable[Path] = (),
 ) -> None:
     executable = rez_executable or _resolve_rez_executable()
@@ -302,6 +300,7 @@ def _run_rez_build(
     staged_source = _stage_build_source(
         source, package_source.parent / "source", package_source, environment
     )
+    environment.setdefault("REZ_NEXT_BUILD_PYTHON", environment.get("PYTHON") or sys.executable)
     command = [
         str(executable),
         "build",
@@ -312,6 +311,8 @@ def _run_rez_build(
         "--build-system",
         BUILD_SYSTEM_FILENAME,
     ]
+    if variant_index is not None:
+        command.extend(["--variants", str(variant_index)])
     try:
         subprocess.run(
             command,
@@ -327,7 +328,7 @@ def _run_rez_build(
             shell=False,
         )
     except subprocess.CalledProcessError as error:
-        detail = (error.stderr or error.stdout or "").strip()[:2000]
+        detail = (error.stderr or error.stdout or "").strip()[-2000:]
         raise BuildError(f"rez build failed with exit code {error.returncode}: {detail}") from error
     except (OSError, subprocess.SubprocessError) as error:
         raise BuildError(f"rez build failed: {error}") from error
