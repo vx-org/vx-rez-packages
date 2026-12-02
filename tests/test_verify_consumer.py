@@ -208,6 +208,17 @@ class NativeConsumerTests(unittest.TestCase):
             "ARCH_ROOT": str(repository / "arch" / self.arch),
             "ARCH_VERSION": self.arch,
         }
+        for name, components in (
+            ("FIXTURE", ("1", "2", "3")),
+            ("PLATFORM", ("", "", "")),
+            ("ARCH", ("", "", "")),
+        ):
+            prefix = f"REZ_{name}"
+            expected_environment[f"{prefix}_BASE"] = expected_environment[f"{name}_ROOT"]
+            expected_environment[f"{prefix}_ROOT"] = expected_environment[f"{name}_ROOT"]
+            expected_environment[f"{prefix}_VERSION"] = expected_environment[f"{name}_VERSION"]
+            for label, value in zip(("MAJOR", "MINOR", "PATCH"), components, strict=True):
+                expected_environment[f"{prefix}_{label}_VERSION"] = value
         self.assertEqual(request["expected_environment"], expected_environment)
         self.assertIn("VX_CONSUMER_PARENT_SENTINEL", kwargs["env"])
         self.assertFalse(kwargs["shell"])

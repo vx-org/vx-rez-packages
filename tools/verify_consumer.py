@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -182,6 +183,15 @@ def _run_native(
         ):
             environment.setdefault(f"{name.upper()}_ROOT", str(root))
             environment.setdefault(f"{name.upper()}_VERSION", version)
+            prefix = "REZ_" + name.upper().replace(".", "_")
+            environment.setdefault(f"{prefix}_ROOT", str(root))
+            environment.setdefault(f"{prefix}_BASE", str(root))
+            environment.setdefault(f"{prefix}_VERSION", version)
+            tokens = re.findall(r"[A-Za-z0-9_]+", version)
+            for i, label in enumerate(("MAJOR", "MINOR", "PATCH")):
+                token = tokens[i] if i < len(tokens) else ""
+                value = str(int(token)) if token.isdecimal() and int(token) < 2**64 else ""
+                environment.setdefault(f"{prefix}_{label}_VERSION", value)
         request = {
             "schema_version": 1,
             "repository": str(isolated),
