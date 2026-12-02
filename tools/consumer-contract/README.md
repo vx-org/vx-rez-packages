@@ -1,10 +1,9 @@
 # Native adapter consumer contract
 
-This unpublished acceptance crate consumes the public `vx-rez-adapter` registry
-crate. It contains no package parser, variant selector, solver or environment
-interpreter. Update its exact adapter pin only after the reviewed version is
-published, then generate and commit its Cargo lockfile before native CI uses
-`--locked`.
+This acceptance crate pins the public `vx-rez-adapter` 0.1.2 source revision
+in Cargo.toml. The adapter requires `rez-next-runtime = "=0.4.1"` from
+crates.io. Commit the lockfile when changing either dependency so the SDK used
+to activate a package matches the SDK used to plan its installation.
 
 From the shared tooling repository, build and test with:
 
