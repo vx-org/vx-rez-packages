@@ -330,6 +330,7 @@ class EnvironmentContractTests(unittest.TestCase):
             triple=TRIPLE,
             recipe_path=Path("/recipe/recipe.json"),
             extra_paths=[Path("/rez/bin")],
+            repositories=[Path("/deps")],
         )
         entries = environment["PATH"].split(os.pathsep)
         self.assertEqual(entries[0], str(Path("/rez/bin")))
@@ -338,7 +339,10 @@ class EnvironmentContractTests(unittest.TestCase):
         self.assertEqual(environment["REZ_BUILD_TARGET_PLATFORM"], "windows")
         self.assertEqual(environment["REZ_BUILD_TARGET_ARCH"], "x86_64")
         self.assertEqual(environment["REZ_BUILD_TARGET_OS"], "windows")
-        self.assertEqual(environment["REZ_PACKAGES_PATH"], str(Path("/bootstrap")))
+        self.assertEqual(
+            environment["REZ_PACKAGES_PATH"].split(os.pathsep),
+            [str(Path("/bootstrap")), str(Path("/deps"))],
+        )
         self.assertEqual(environment["VX_BUILD_TRIPLE"], TRIPLE)
         self.assertTrue(os.path.isabs(environment["VX_BUILD_RECIPE"]))
 

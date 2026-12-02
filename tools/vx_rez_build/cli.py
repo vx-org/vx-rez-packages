@@ -43,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
             rez_executable=args.rez_executable,
             repositories=args.repository,
             source_directory=args.source_dir,
+            recipe_path=args.definition,
         )
     except (BuildError, OSError, ValueError, KeyError) as error:
         raise SystemExit(str(error)) from error

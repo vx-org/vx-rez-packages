@@ -139,6 +139,7 @@ def _build_environment(
     triple: str,
     recipe_path: Path,
     extra_paths: Iterable[Path] = (),
+    repositories: Iterable[Path] = (),
 ) -> dict[str, str]:
     """Prepare the rez parent environment; the staged bootstrap restores the child."""
     environment = dict(base)
@@ -154,7 +155,9 @@ def _build_environment(
     environment["REZ_BUILD_TARGET_PLATFORM"] = target["platform"]
     environment["REZ_BUILD_TARGET_ARCH"] = target["arch"]
     environment["REZ_BUILD_TARGET_OS"] = _target_os(target["platform"])
-    environment["REZ_PACKAGES_PATH"] = str(bootstrap_repository)
+    environment["REZ_PACKAGES_PATH"] = os.pathsep.join(
+        str(path) for path in (bootstrap_repository, *repositories)
+    )
     environment["VX_BUILD_TRIPLE"] = triple
     # The script runs from a temporary copy, so recipe paths must be absolute.
     environment["VX_BUILD_RECIPE"] = str(recipe_path.resolve())
@@ -208,6 +211,7 @@ def build_variant(
     rez_executable: Path | None = None,
     repositories: Iterable[Path] = (),
     source_directory: Path | None = None,
+    recipe_path: Path | None = None,
 ) -> Path:
     """Build one target with ``rez build`` and return the produced repository.
 
@@ -228,8 +232,9 @@ def build_variant(
     with pack_stage_temporary() as work:
         pinned = work / "package.py"
         pinned.write_bytes(package_source)
+        dependency_paths = tuple(path.resolve(strict=True) for path in repositories)
         plan = build_bundle._installation_plan(
-            pinned, definition, target, sdk_executable, repositories
+            pinned, definition, target, sdk_executable, dependency_paths
         )
 
         repository = work / "repository"
@@ -256,7 +261,8 @@ def build_variant(
             package_source=pinned,
             target=target,
             triple=triple,
-            recipe_path=recipe_directory / "recipe.json",
+            recipe_path=recipe_path or recipe_directory / "recipe.json",
+            repositories=dependency_paths,
             rez_executable=rez_executable,
         )
         _assert_payload(variant_root)
@@ -281,6 +287,7 @@ def _run_rez_build(
     triple: str,
     recipe_path: Path,
     rez_executable: Path | None,
+    repositories: Iterable[Path] = (),
 ) -> None:
     executable = rez_executable or _resolve_rez_executable()
     environment = _build_environment(
@@ -290,6 +297,7 @@ def _run_rez_build(
         triple=triple,
         recipe_path=recipe_path,
         extra_paths=[Path(executable).parent],
+        repositories=repositories,
     )
     staged_source = _stage_build_source(
         source, package_source.parent / "source", package_source, environment
