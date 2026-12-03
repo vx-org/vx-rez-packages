@@ -1243,11 +1243,21 @@ class BundleContractTests(unittest.TestCase):
                 member = tarfile.TarInfo(name)
                 member.size = len(text)
                 archive.addfile(member, io.BytesIO(text))
+            doc_link = tarfile.TarInfo("source/www/man/en")
+            doc_link.type = tarfile.SYMTYPE
+            doc_link.linkname = "generated-docs"
+            archive.addfile(doc_link)
+            alias = tarfile.TarInfo("source/COPYING")
+            alias.type = tarfile.LNKTYPE
+            alias.linkname = "source/LICENSE"
+            archive.addfile(alias)
         output = self.root / "notices.txt"
         collected = collect_notices(
             source, digest(source), "https://example.invalid/source", output
         )
         self.assertEqual(collected, digest(output))
+        self.assertIn("source/COPYING", output.read_text())
+        self.assertEqual(output.read_text().count("upstream license"), 2)
         self.assertIn("dependency attribution", output.read_text())
         self.assertIn("source/vendor/dependency/NOTICE", output.read_text())
         self.assertNotIn("not a legal notice", output.read_text())
