@@ -5,10 +5,14 @@
   <img src="https://raw.githubusercontent.com/vx-org/.github/main/profile/assets/vx-symbol-light.svg" width="48" alt="VX symbol">
 </picture>
 
+[vx-org](https://github.com/vx-org) · [vx Core](https://github.com/vx-org/vx) · [Rez Next](https://github.com/vx-org/rez-next) · [vx-rez-adapter](https://github.com/vx-org/vx-rez-adapter) · [witr](https://github.com/vx-org/witr) · [python](https://github.com/vx-org/python)
+
 One shared builder and schema-v1 release contract for real VX runtime Rez packages.
 Runtime recipes live in their own repositories, starting with
 [vx-org/witr](https://github.com/vx-org/witr). This repository does not publish
 placeholder runtime packages or maintain a second runtime registry.
+
+## Bundle layout and schema contract
 
 Each `.rez.tar.zst` asset is a directly extractable Rez repository:
 
@@ -29,6 +33,8 @@ The index preserves `schema_version: 1` and the consumer fields `tool`, `version
 and `bundle_schema_version`. The manifest preserves the corresponding package,
 payload, upstream and all-regular-files checksum fields. Repository ownership is
 passed to the index generator; a package release belongs to its runtime repository.
+
+## Recipe validation and SDK boundary
 
 Recipes use the JSON schema in `schema/bundle-definition.schema.json`. Every recipe
 must pin its checked-in Rez definition, for example
@@ -61,6 +67,8 @@ Smoke execution uses an isolated copy of the complete package with its working
 directory and `{root}` set to the selected variant. Caches accept both flat and
 nested payload locations and require the declared payload directory to remain
 inside the indexed package without links.
+
+## Payload extraction and security guarantees
 
 Recipes also declare a native smoke command, pinned
 upstream revision/source archive, hashed legal metadata and target assets. Each
@@ -104,6 +112,8 @@ third-party notice files are digest-pinned recipe inputs and included in every
 target. `tools.collect_notices` collects actual legal texts from a verified source
 archive without inventing attribution.
 
+## Local build and verification
+
 From this repository, with a runtime recipe checkout at `../witr`:
 
 ```bash
@@ -120,6 +130,8 @@ its digest. `--no-smoke-test` permits packaging foreign targets for inspection;
 it does not establish native execution. Index generation requires every declared
 target asset and companion checksum. A native smoke is required by the reusable
 workflow for every target before release publication.
+
+## Reusable release workflow
 
 Runtime repositories call `.github/workflows/runtime-release.yml` at an immutable
 builder commit and pass the same commit as `tooling-ref`. Pull requests build all
@@ -146,6 +158,8 @@ workflow retains those bytes alongside the bundles and writes
 and avoids a second download. Conflicting assets fail without overwriting them.
 These records preserve the recipe's digest origin; retaining an archive does not
 turn a locally computed first-intake hash into an upstream signature.
+
+## Cache verification and catalog
 
 The verification harness provisions a repository from an independently pinned
 index and checks the selected archive plus every regular repository file. From
