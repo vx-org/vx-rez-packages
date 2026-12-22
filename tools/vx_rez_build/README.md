@@ -22,10 +22,12 @@ SDK's `installation-plan`, stages the sibling `platform/` and `arch/` system
 packages, copies the pinned `package.py`, runs `rez build`, asserts the payload
 is non-empty, and emits a repository ready for the pack stage.
 
-Deterministic `tar.zst`, `sha256sums.txt`, `manifest.json` and consumer
-verification are **not** done here — they remain in
+Deterministic `tar.zst` and `sha256sums.txt` live in
 [`tools/pack_stage.py`](../pack_stage.py), which this wrapper shares with
-`build_bundle.py` so both paths produce byte-identical archives.
+`build_bundle.py`. `manifest.json` and `provenance.json` are still generated
+inside `build_bundle.build_bundle()` and are **not** emitted by this wrapper yet;
+consumer verification remains in `tools/verify_consumer.py`. A `rez build`
+repository therefore is not yet a schema-v1 publishable bundle.
 
 ## Getting the `rez-next` binary
 
