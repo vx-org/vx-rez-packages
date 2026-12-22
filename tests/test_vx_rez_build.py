@@ -4,13 +4,13 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import build_bundle
 from tools.vx_rez_build import builder
 from tools.vx_rez_build.builder import (
     BuildError,
@@ -446,48 +446,67 @@ class CommandLineTests(unittest.TestCase):
 
 
 class PackStageEquivalenceTests(unittest.TestCase):
-    def test_extracted_pack_stage_matches_legacy_private_helpers(self):
-        """The extracted module must preserve the published deterministic rules."""
+    """Pin the published deterministic rules against golden fixtures."""
+
+    RELEASE_DATE = "2026-10-04"
+    # sha256 of a PAX tar.zst built from the fixture repository with
+    # mtime=1791072000, uid/gid=0, 0755/0644, zstd level 10 threads=0.
+    EXPECTED_ARCHIVE_SHA256 = "cf41a0b192e41929b436d2348d929e3ad144f76120ebe3b99547c62e288ab3e0"
+    EXPECTED_CHECKSUMS = (
+        "723e6f48d6c9246bb964e8c5916613681979e3e60402022bbd44a2736bbdb631  package.py\n"
+        "9a3a45d01531a20e89ac6ae10b0b0beb0492acd7216a368aa062d1a5fecaf9cd  payload/bin/spike\n"
+    )
+
+    def _fixture_repository(self, root: Path) -> Path:
+        repository = root / "repository"
+        (repository / "payload" / "bin").mkdir(parents=True)
+        (repository / "payload" / "bin" / "spike").write_bytes(b"binary")
+        (repository / "package.py").write_bytes(package_source(name="spike", version="0.0.1"))
+        return repository
+
+    def test_checksums_and_archive_match_golden_fixtures(self):
+        from tools import pack_stage
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            repository = root / "repository"
-            (repository / "payload" / "bin").mkdir(parents=True)
-            (repository / "payload" / "bin" / "spike").write_bytes(b"binary")
-            (repository / "package.py").write_bytes(package_source())
-
-            legacy = repository / "legacy-sha256sums.txt"
-            shared = repository / "shared-sha256sums.txt"
-            build_bundle._write_repository_checksums(repository, legacy)
-            from tools import pack_stage
-
-            pack_stage.write_repository_checksums(repository, shared)
-            # Both exclude their own destination only; content hashes align.
-            legacy_lines = {
-                line.split("  ", 1)[1]: line.split("  ", 1)[0]
-                for line in legacy.read_text().splitlines()
-                if line
-            }
-            shared_lines = {
-                line.split("  ", 1)[1]: line.split("  ", 1)[0]
-                for line in shared.read_text().splitlines()
-                if line
-            }
-            expected = {
-                "payload/bin/spike": legacy_lines["payload/bin/spike"],
-                "package.py": legacy_lines["package.py"],
-            }
-            for name, digest in expected.items():
-                self.assertEqual(shared_lines[name], digest, name)
-
-            legacy_archive = root / "legacy.tar.zst"
-            shared_archive = root / "shared.tar.zst"
-            build_bundle._write_reproducible_tar_zstd(
-                repository, legacy_archive, "2026-10-11", executable_paths=set()
-            )
+            repository = self._fixture_repository(root)
+            checksums = root / "sha256sums.txt"
+            archive = root / "fixture.tar.zst"
+            pack_stage.write_repository_checksums(repository, checksums)
             pack_stage.write_reproducible_tar_zstd(
-                repository, shared_archive, "2026-10-11", executable_paths=set()
+                repository,
+                archive,
+                self.RELEASE_DATE,
+                executable_paths={"payload/bin/spike"},
             )
-            self.assertEqual(legacy_archive.read_bytes(), shared_archive.read_bytes())
+            self.assertEqual(checksums.read_text(encoding="utf-8"), self.EXPECTED_CHECKSUMS)
+            self.assertEqual(pack_stage.sha256(archive), self.EXPECTED_ARCHIVE_SHA256)
+
+    def test_determinism_rules_are_enforced(self):
+        """Mutating sorted order, PAX format or compression level must fail the golden check."""
+        from tools import pack_stage
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repository = self._fixture_repository(root)
+            archive = root / "mutated.tar.zst"
+            with patch.object(pack_stage, "PAX_FORMAT", tarfile.GNU_FORMAT):
+                pack_stage.write_reproducible_tar_zstd(
+                    repository, archive, self.RELEASE_DATE, executable_paths={"payload/bin/spike"}
+                )
+            self.assertNotEqual(pack_stage.sha256(archive), self.EXPECTED_ARCHIVE_SHA256)
+            with patch.object(pack_stage, "ZSTD_LEVEL", 1):
+                pack_stage.write_reproducible_tar_zstd(
+                    repository, archive, self.RELEASE_DATE, executable_paths={"payload/bin/spike"}
+                )
+            self.assertNotEqual(pack_stage.sha256(archive), self.EXPECTED_ARCHIVE_SHA256)
+            with patch(
+                "tools.pack_stage.sorted", lambda values, key: sorted(values, key=key, reverse=True)
+            ):
+                pack_stage.write_reproducible_tar_zstd(
+                    repository, archive, self.RELEASE_DATE, executable_paths={"payload/bin/spike"}
+                )
+            self.assertNotEqual(pack_stage.sha256(archive), self.EXPECTED_ARCHIVE_SHA256)
 
 
 if __name__ == "__main__":

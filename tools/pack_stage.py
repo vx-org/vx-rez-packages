@@ -16,6 +16,7 @@ from pathlib import Path
 import zstandard
 
 ZSTD_LEVEL = 10
+PAX_FORMAT = tarfile.PAX_FORMAT
 EXECUTABLE_MODE = 0o755
 REGULAR_MODE = 0o644
 
@@ -66,7 +67,7 @@ def write_reproducible_tar_zstd(
         compressor = zstandard.ZstdCompressor(level=ZSTD_LEVEL, threads=0)
         with (
             compressor.stream_writer(destination, closefd=False) as compressed,
-            tarfile.open(fileobj=compressed, mode="w|", format=tarfile.PAX_FORMAT) as archive,
+            tarfile.open(fileobj=compressed, mode="w|", format=PAX_FORMAT) as archive,
         ):
             for path in sorted(repository.rglob("*"), key=lambda entry: entry.as_posix()):
                 archive.add(
