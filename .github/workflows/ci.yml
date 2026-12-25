@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: vx-org/vx@b2c1ce558af4b516261f34a27eb0576a9bec45f1
+      - uses: vx-org/vx@893ff96dedaa5f2679d8e7f0ac9650dcb0b59638 # v0.9.41
         with:
           tools: "uv actionlint"
           cache: "true"
@@ -43,7 +43,7 @@ jobs:
         runner: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:macos')) && '["ubuntu-24.04","windows-2025","macos-15"]' || '["ubuntu-24.04","windows-2025"]') }}
     steps:
       - uses: actions/checkout@v7
-      - uses: vx-org/vx@b2c1ce558af4b516261f34a27eb0576a9bec45f1
+      - uses: vx-org/vx@893ff96dedaa5f2679d8e7f0ac9650dcb0b59638 # v0.9.41
         with:
           cache: "true"
           github-token: ${{ secrets.GITHUB_TOKEN }}

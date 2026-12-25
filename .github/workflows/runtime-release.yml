@@ -42,7 +42,7 @@ jobs:
           repository: vx-org/vx-rez-packages
           ref: ${{ inputs.tooling-ref }}
           path: tooling
-      - uses: vx-org/vx@b2c1ce558af4b516261f34a27eb0576a9bec45f1
+      - uses: vx-org/vx@893ff96dedaa5f2679d8e7f0ac9650dcb0b59638 # v0.9.41
         with:
           tools: uv
           cache: "true"
@@ -124,7 +124,7 @@ jobs:
           pattern: bundle-*
           merge-multiple: true
           path: dist
-      - uses: vx-org/vx@b2c1ce558af4b516261f34a27eb0576a9bec45f1
+      - uses: vx-org/vx@893ff96dedaa5f2679d8e7f0ac9650dcb0b59638 # v0.9.41
         with:
           tools: uv
           cache: "true"
@@ -175,7 +175,7 @@ jobs:
         with:
           name: release
           path: dist
-      - uses: vx-org/vx@b2c1ce558af4b516261f34a27eb0576a9bec45f1
+      - uses: vx-org/vx@893ff96dedaa5f2679d8e7f0ac9650dcb0b59638 # v0.9.41
         with:
           tools: uv gh
           cache: "true"
